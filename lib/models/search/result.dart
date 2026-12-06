@@ -9,6 +9,7 @@ import 'package:PiliPlus/utils/em.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
+import 'package:PiliPlus/utils/recommend_filter.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 
 abstract class SearchNumData<T> {
@@ -32,6 +33,11 @@ class SearchVideoData extends SearchNumData<SearchVideoItemModel> {
     list = (json['result'] as List?)
         ?.whereNotBlocked((e) => e['mid'])
         .map((e) => SearchVideoItemModel.fromJson(e))
+        .where(
+          (e) =>
+              !RecommendFilter.filterTitle(e.title) &&
+              !RecommendFilter.filterTitle(e.owner.name ?? ''),
+        )
         .toList();
   }
 
@@ -49,12 +55,24 @@ class SearchVideoData extends SearchNumData<SearchVideoItemModel> {
             list = (item['data'] as List?)
                 ?.whereNotBlocked((e) => e['mid'])
                 .map((e) => SearchVideoItemModel.fromJson(e))
+                .where(
+                  (e) =>
+                      !RecommendFilter.filterTitle(e.title) &&
+                      !RecommendFilter.filterTitle(e.owner.name ?? ''),
+                )
                 .toList();
           case 'bili_user':
             if (item['data'] case List users when users.isNotEmpty) {
               for (final e in users) {
                 if (!GlobalData().blackMids.contains(e['mid'])) {
-                  (searchUser ??= <SearchUser>[]).add(SearchUser.fromJson(e));
+                  final user = SearchUser.fromJson(e);
+                  if (!RecommendFilter.filterTitle(user.uname ?? '') &&
+                      !RecommendFilter.filterTitle(user.usign ?? '')) {
+                    user.res?.removeWhere(
+                      (v) => RecommendFilter.filterTitle(v.title),
+                    );
+                    (searchUser ??= <SearchUser>[]).add(user);
+                  }
                 }
               }
             }
@@ -70,14 +88,19 @@ class SearchVideoData extends SearchNumData<SearchVideoItemModel> {
                 if (e['url'] case final String url
                     when url.startsWith(HttpString.liveUrl)) {
                   final model = SearchActivity.fromJson(e, url);
-                  (searchActivity ??= <SearchActivity>[]).add(model);
+                  if (!RecommendFilter.filterTitle(model.title ?? '') &&
+                      !RecommendFilter.filterTitle(model.desc ?? '')) {
+                    (searchActivity ??= <SearchActivity>[]).add(model);
+                  }
                 }
               }
             }
           case 'esports':
             if (item['data'] case List esports when esports.isNotEmpty) {
               try {
-                searchEsports = SearchEsports.fromJson(esports.first);
+                if (!RecommendFilter.filterTitle(esports.first.toString())) {
+                  searchEsports = SearchEsports.fromJson(esports.first);
+                }
               } catch (_) {
                 if (kDebugMode) rethrow;
               }
@@ -256,6 +279,11 @@ class SearchUserData extends SearchNumData<SearchUserItemModel> {
     list = (json['result'] as List?)
         ?.whereNotBlocked((e) => e['mid'])
         .map<SearchUserItemModel>((e) => SearchUserItemModel.fromJson(e))
+        .where(
+          (e) =>
+              !RecommendFilter.filterTitle(e.uname ?? '') &&
+              !RecommendFilter.filterTitle(e.usign ?? ''),
+        )
         .toList();
   }
 }
@@ -333,6 +361,12 @@ class SearchLiveData extends SearchNumData<SearchLiveItemModel> {
     list = (json['result'] as List?)
         ?.whereNotBlocked((e) => e['uid'])
         .map((e) => SearchLiveItemModel.fromJson(e))
+        .where(
+          (e) =>
+              !RecommendFilter.filterTitle(e.title.map((t) => t.text).join()) &&
+              !RecommendFilter.filterTitle(e.uname ?? '') &&
+              !RecommendFilter.filterTitle(e.cateName ?? ''),
+        )
         .toList();
   }
 }
@@ -510,6 +544,7 @@ class SearchArticleData extends SearchNumData<SearchArticleItemModel> {
     list = (json['result'] as List?)
         ?.whereNotBlocked((e) => e['mid'])
         .map((e) => SearchArticleItemModel.fromJson(e))
+        .where((e) => !RecommendFilter.filterTitle(e.subTitle ?? ''))
         .toList();
   }
 }

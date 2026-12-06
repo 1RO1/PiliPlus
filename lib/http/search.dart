@@ -11,6 +11,7 @@ import 'package:PiliPlus/models_new/pgc/pgc_info_model/result.dart';
 import 'package:PiliPlus/models_new/search/search_rcmd/data.dart';
 import 'package:PiliPlus/models_new/search/search_trending/data.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
+import 'package:PiliPlus/utils/recommend_filter.dart';
 import 'package:PiliPlus/utils/wbi_sign.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -23,6 +24,9 @@ abstract final class SearchHttp {
   static Future<LoadingState<SearchSuggestModel>> searchSuggest({
     required String term,
   }) async {
+    if (RecommendFilter.filterTitle(term)) {
+      return const Error(null);
+    }
     final res = await Request().get(
       Api.searchSuggest,
       queryParameters: await WbiSign.makSign({
@@ -35,7 +39,9 @@ abstract final class SearchHttp {
     final resData = res.data;
     if (resData is Map && resData['code'] == 0) {
       try {
-        return Success(SearchSuggestModel.fromJson(resData['data']['result']));
+        final model = SearchSuggestModel.fromJson(resData['data']['result']);
+        model.tag?.removeWhere((e) => RecommendFilter.filterTitle(e.term ?? ''));
+        return Success(model);
       } catch (_) {
         if (kDebugMode) rethrow;
       }
@@ -60,6 +66,9 @@ abstract final class SearchHttp {
     String? gaiaVtoken,
     required ValueChanged<String> onSuccess,
   }) async {
+    if (RecommendFilter.filterTitle(keyword)) {
+      return const Error('已屏蔽相关搜索内容');
+    }
     final params = await WbiSign.makSign({
       'search_type': searchType.name,
       'keyword': keyword,
@@ -234,7 +243,13 @@ abstract final class SearchHttp {
       },
     );
     if (res.data['code'] == 0) {
-      return Success(SearchRcmdData.fromJson(res.data['data']));
+      final data = SearchRcmdData.fromJson(res.data['data']);
+      data.list?.removeWhere(
+        (e) =>
+            RecommendFilter.filterTitle(e.keyword) ||
+            RecommendFilter.filterTitle(e.showName),
+      );
+      return Success(data);
     } else {
       return Error(res.data['message']);
     }

@@ -66,7 +66,7 @@ List<SettingsModel> get recommendSettings => [
       RecommendFilter.rcmdRegExp = value;
       RecommendFilter.enableFilter = value.pattern.isNotEmpty;
     },
-    banScope: '推荐、热门、分区、相关视频',
+    banScope: '推荐、热门、分区、相关视频、搜索',
   ),
   getBanWordModel(
     title: '分区关键词过滤',

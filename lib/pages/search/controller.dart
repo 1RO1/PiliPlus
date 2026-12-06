@@ -10,8 +10,10 @@ import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
+import 'package:PiliPlus/utils/recommend_filter.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stream_transform/stream_transform.dart';
@@ -172,6 +174,11 @@ class SSearchController extends GetxController
 
     final text = controller.text;
 
+    if (RecommendFilter.filterTitle(text)) {
+      SmartDialog.showToast('已屏蔽相关搜索内容');
+      return;
+    }
+
     if (await PiliScheme.routePushFromUrl(text, selfHandle: true)) {
       return;
     }
@@ -212,6 +219,10 @@ class SSearchController extends GetxController
 
   @override
   Future<void> onValueChanged(String value) async {
+    if (RecommendFilter.filterTitle(value)) {
+      searchSuggestList.clear();
+      return;
+    }
     final res = await SearchHttp.searchSuggest(term: value);
     if (res case Success(:final response)) {
       if (response.tag?.isNotEmpty == true) {
